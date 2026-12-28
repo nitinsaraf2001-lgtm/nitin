@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nitin Saraf — AI Cinematic Artist</title>
+<meta name="claude:search" content="Portfolio of Nitin Saraf, an AI cinematic artist in Mumbai, built as a draggable infinite wall. A large italic serif headline sits in the middle, surrounded by floating glass screens for each of eleven films, giant outlined words, a process chain, about and contact areas, a minimap and a cursor spotlight on a fine grid. Black and white only, colour comes from the films.">
+<meta name="description" content="Nitin Saraf — AI Cinematic Artist, Mumbai. Filmmaker first. AI second.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap');
+  *,*::before,*::after{box-sizing:border-box;}
+  html,body{margin:0; height:100%; background:#000; color:#fff; overflow:hidden; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; -webkit-font-smoothing:antialiased;}
+  ::selection{background:#fff; color:#000;}
+  button,select,input{font:inherit; color:inherit;}
+  a{color:inherit; text-decoration:none;}
+  :focus-visible{outline:1px solid rgba(255,255,255,.85); outline-offset:3px;}
+  .serif{font-family:'Instrument Serif',serif;}
+
+  /* ── glass (from the Observe spec) ── */
+  .liquid-glass{background:rgba(0,0,0,.10); background-blend-mode:luminosity; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:none; box-shadow:inset 0 1px 1px rgba(255,255,255,.1); position:relative; overflow:hidden;}
+  .liquid-glass::before{content:''; position:absolute; inset:0; border-radius:inherit; padding:1.4px; pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.15) 20%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%, rgba(255,255,255,.15) 80%, rgba(255,255,255,.45) 100%);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude;}
+  .liquid-glass-circle{background-blend-mode:luminosity; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:none; box-shadow:inset 0 1px 1px rgba(255,255,255,.1); position:relative; overflow:hidden;}
+  .liquid-glass-circle::before{content:''; position:absolute; inset:0; border-radius:inherit; padding:1.4px; pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.22) 30%, rgba(255,255,255,.16) 50%, rgba(255,255,255,.22) 70%, rgba(255,255,255,.45) 100%);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude;}
+  /* lighter glass for moving wall items (no blur, so panning stays smooth) */
+  .gl{background:rgba(10,10,10,.72); box-shadow:inset 0 1px 1px rgba(255,255,255,.1); position:relative;}
+  .gl::before{content:''; position:absolute; inset:0; border-radius:inherit; padding:1.4px; pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.15) 20%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%, rgba(255,255,255,.15) 80%, rgba(255,255,255,.45) 100%);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude;}
+
+  /* ── viewport / world ── */
+  #viewport{position:fixed; inset:0; overflow:hidden; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none;}
+  #viewport.dragging{cursor:grabbing;}
+  #grid,#grid2{position:absolute; inset:0; pointer-events:none; background-size:72px 72px;
+    background-image:linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);}
+  #grid2{background-image:linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px);
+    -webkit-mask-image:radial-gradient(230px circle at var(--mx,50%) var(--my,50%), #000 0%, transparent 100%); mask-image:radial-gradient(230px circle at var(--mx,50%) var(--my,50%), #000 0%, transparent 100%); opacity:.5;}
+  .vignette{position:absolute; inset:0; pointer-events:none; background:radial-gradient(120% 100% at 50% 50%, transparent 45%, rgba(0,0,0,.85) 100%);}
+  .layer{position:absolute; left:0; top:0; width:0; height:0; transform-origin:0 0; will-change:transform;}
+  .item{position:absolute; transform:translate(-50%,-50%) rotate(var(--r,0deg));}
+
+  /* giant outlined words */
+  .word{font-family:'Instrument Serif',serif; font-size:300px; line-height:1; letter-spacing:-.02em; white-space:nowrap; color:transparent; -webkit-text-stroke:1px rgba(255,255,255,.14); pointer-events:none;}
+  .word.i{font-style:italic;}
+
+  /* hero */
+  .tag{display:inline-flex; align-items:center; gap:10px; padding:10px 20px; border-radius:999px; font-size:13px; color:rgba(255,255,255,.8); white-space:nowrap;}
+  .tag i{width:7px; height:7px; border-radius:50%; background:#fff;}
+  h1.hl{margin:0; font-family:'Instrument Serif',serif; font-weight:400; font-size:96px; line-height:1.02; letter-spacing:-.02em; white-space:nowrap; text-align:center; text-shadow:0 0 72px rgba(0,0,0,.6), 0 4px 28px rgba(0,0,0,.4);}
+  .sub{margin:0; color:rgba(255,255,255,.7); font-size:15px; text-align:center; white-space:nowrap; text-shadow:0 0 30px rgba(0,0,0,.6);}
+  .pickpill{width:min(520px,88vw); display:flex; align-items:center; gap:12px; border-radius:999px; padding:6px 6px 6px 24px;}
+  .pickwrap{position:relative; flex:1; min-width:0;}
+  .pick{appearance:none; -webkit-appearance:none; background:transparent; border:0; outline:0; width:100%; font-size:14px; color:rgba(255,255,255,.92); padding-right:22px; cursor:pointer; text-overflow:ellipsis;}
+  .pick option{color:#000; background:#fff;}
+  .pickwrap svg{position:absolute; right:0; top:50%; transform:translateY(-50%); width:16px; height:16px; color:rgba(255,255,255,.7); pointer-events:none;}
+  .btn-w{background:#fff; color:#000; border:0; border-radius:999px; padding:12px 24px; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer; transition:transform .3s;}
+  .btn-w:hover{transform:scale(1.05);}
+
+  /* film screens */
+  .screen{display:block; width:var(--w); padding:0; border:0; background:none; text-align:left; cursor:pointer;}
+  .bob{display:block; animation:bob 7s ease-in-out infinite alternate; animation-delay:var(--bd,0s);}
+  @keyframes bob{from{transform:translateY(-7px);} to{transform:translateY(7px);}}
+  .tilt{display:block; transition:transform .3s cubic-bezier(.22,.61,.36,1), filter .3s;}
+  .card{display:block; border-radius:28px; padding:8px;}
+  .thumb{display:block; position:relative; aspect-ratio:16/9; border-radius:20px; overflow:hidden; background:#000;}
+  .thumb canvas,.thumb img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .thumb{container-type:inline-size;}
+  .latest{position:absolute; right:12px; top:12px; z-index:4; background:#fff; color:#000; font-size:11px; font-weight:600; padding:5px 11px; border-radius:999px;}
+  .thumb .cn{position:absolute; right:10px; bottom:-4cqw; z-index:2; font-family:'Instrument Serif',serif; font-size:34cqw; line-height:1; color:transparent; -webkit-text-stroke:1px rgba(255,255,255,.2); pointer-events:none;}
+  .thumb .cg{position:absolute; left:14px; top:14px; z-index:3; padding:6px 12px; border-radius:999px; font-size:max(9px,2.3cqw); letter-spacing:.04em; color:rgba(255,255,255,.88); background:rgba(0,0,0,.38); box-shadow:inset 0 1px 1px rgba(255,255,255,.14); pointer-events:none;}
+  .thumb .ct{position:absolute; left:16px; right:30%; bottom:14px; z-index:3; font-family:'Instrument Serif',serif; font-size:max(20px,8cqw); line-height:.98; letter-spacing:-.02em; text-shadow:0 2px 26px rgba(0,0,0,.75); pointer-events:none;}
+  .thumb .cp{position:absolute; left:50%; top:46%; z-index:3; width:max(40px,13cqw); height:max(40px,13cqw); transform:translate(-50%,-50%); border-radius:50%; display:grid; place-items:center; border:1px solid rgba(255,255,255,.55); background:rgba(0,0,0,.28); color:#fff; transition:background .3s,color .3s; pointer-events:none;}
+  .thumb .cp svg{width:38%; height:38%; margin-left:6%;}
+  .screen:hover .cp{background:#fff; color:#000;}
+  .thumb.has .cn,.thumb.has .cg,.thumb.has .ct{display:none;}
+  .meta{display:flex; align-items:center; gap:12px; padding:12px 10px 6px;}
+  .num{font-size:11px; color:rgba(255,255,255,.55); letter-spacing:.08em;}
+  .ttl{display:block; font-family:'Instrument Serif',serif; font-size:24px; line-height:1.05; letter-spacing:-.01em;}
+  .gen{display:block; font-size:11px; color:rgba(255,255,255,.6); margin-top:3px;}
+  .pl{margin-left:auto; width:38px; height:38px; flex:none; border-radius:50%; display:grid; place-items:center; background:rgba(255,255,255,.12);}
+  .pl svg{width:14px; height:14px; margin-left:2px;}
+  .screen:hover .tilt{filter:brightness(1.12);}
+  .screen:hover .pl{background:#fff; color:#000;}
+
+  /* floating skill pills */
+  .pill{display:inline-block; padding:9px 18px; border-radius:999px; font-size:12px; color:rgba(255,255,255,.75); white-space:nowrap; pointer-events:none;}
+
+  /* process */
+  .ph{font-family:'Instrument Serif',serif; font-size:84px; line-height:1; letter-spacing:-.02em; margin:0; text-align:center; white-space:nowrap;}
+  .pp{margin:0; color:rgba(255,255,255,.65); font-size:15px; text-align:center;}
+  .step{width:330px; border-radius:28px; padding:22px 24px;}
+  .step .n{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:11px; background:rgba(255,255,255,.12); margin-bottom:14px;}
+  .step h3{margin:0 0 6px; font-family:'Instrument Serif',serif; font-weight:400; font-size:27px; letter-spacing:-.01em;}
+  .step p{margin:0; font-size:13px; line-height:1.55; color:rgba(255,255,255,.65);}
+  .step small{display:block; margin-top:12px; font-size:11px; color:rgba(255,255,255,.45);}
+  .chain{height:1px; width:2900px; background:linear-gradient(90deg, transparent, rgba(255,255,255,.35) 8%, rgba(255,255,255,.35) 92%, transparent);}
+
+  /* about */
+  .stmt{margin:0; width:760px; font-family:'Instrument Serif',serif; font-weight:400; font-size:76px; line-height:1; letter-spacing:-.02em;}
+  .abp{margin:0; width:560px; font-size:16px; line-height:1.6; color:rgba(255,255,255,.7);}
+  .cred{width:560px; border-radius:28px; padding:20px 26px;}
+  .cred .t{display:flex; justify-content:space-between; gap:16px; font-size:15px; font-weight:500;}
+  .cred .t span:last-child{font-weight:400; font-size:12px; color:rgba(255,255,255,.5); white-space:nowrap;}
+  .cred .o{margin:6px 0 0; font-size:14px; color:rgba(255,255,255,.85);}
+  .cred .d{margin:6px 0 0; font-size:12.5px; line-height:1.55; color:rgba(255,255,255,.6);}
+
+  /* contact */
+  .endh{margin:0; width:1000px; text-align:center; font-family:'Instrument Serif',serif; font-weight:400; font-size:92px; line-height:1; letter-spacing:-.025em;}
+  .endh em{font-style:italic;}
+  .make{margin:0; font-size:15px; color:rgba(255,255,255,.7); text-align:center;}
+  .reach{display:flex; gap:12px; justify-content:center;}
+  .reach a{padding:12px 22px; border-radius:999px; font-size:13px; color:rgba(255,255,255,.85);}
+
+  /* ── chrome ── */
+  nav.top{position:fixed; top:0; left:0; right:0; z-index:60; padding:24px 24px 0; padding-top:calc(24px + env(safe-area-inset-top,0px)); pointer-events:none;}
+  .navpill{max-width:1024px; margin:0 auto; border-radius:999px; padding:6px 6px 6px 24px; display:flex; align-items:center; justify-content:space-between; pointer-events:auto;}
+  .brand{display:flex; align-items:center; gap:8px; font-weight:600; font-size:18px; letter-spacing:-.01em;}
+  .brand svg{width:24px; height:24px;}
+  .links{display:none; gap:30px; margin-left:32px;}
+  .links button{background:none; border:0; padding:0; color:rgba(255,255,255,.8); font-size:14px; font-weight:500; cursor:pointer; transition:color .2s;}
+  .links button:hover{color:#fff;}
+  @media (min-width:860px){ .links{display:flex;} }
+  .navr{display:flex; align-items:center; gap:14px;}
+  .navr .txt{background:none; border:0; padding:0; font-size:14px; font-weight:500; cursor:pointer;}
+  .navr .btn-w{padding:9px 20px;}
+
+  .hint{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(26px + env(safe-area-inset-bottom,0px)); z-index:60; border-radius:999px; padding:12px 22px; font-size:12px; color:rgba(255,255,255,.75); white-space:nowrap; pointer-events:none;}
+  .coords{position:fixed; right:28px; bottom:calc(32px + env(safe-area-inset-bottom,0px)); z-index:60; font-size:11px; letter-spacing:.1em; color:rgba(255,255,255,.5); font-variant-numeric:tabular-nums; pointer-events:none;}
+  .mm{position:fixed; left:28px; bottom:calc(26px + env(safe-area-inset-bottom,0px)); z-index:60; width:150px; height:93px; border-radius:18px; cursor:pointer; background:rgba(0,0,0,.4);}
+  .mm i{position:absolute; background:rgba(255,255,255,.7); border-radius:1px;}
+  .mm .vr{background:none; border:1px solid #fff; border-radius:3px; pointer-events:none;}
+  .dock{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(22px + env(safe-area-inset-bottom,0px)); z-index:60; display:none; border-radius:999px; padding:6px; gap:2px;}
+  .dock button{background:none; border:0; padding:11px 14px; border-radius:999px; font-size:12px; color:rgba(255,255,255,.8); cursor:pointer;}
+  .dock button:active{background:rgba(255,255,255,.15);}
+  @media (max-width:859px){ .hint,.coords,.mm{display:none;} .dock{display:flex;} }
+
+  /* ── overlay ── */
+  #ov{position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.62); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);}
+  #ov.open{display:flex;}
+  .panel{width:100%; max-width:760px; border-radius:32px; background:rgba(0,0,0,.5);}
+  .scroll{max-height:86vh; max-height:86svh; overflow-y:auto; padding:28px;}
+  .scroll::-webkit-scrollbar{width:0;}
+  .phead{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px;}
+  .phead h2{margin:0; font-family:'Instrument Serif',serif; font-weight:400; font-size:44px; letter-spacing:-.02em; line-height:1;}
+  .cbtn{width:44px; height:44px; flex:none; border-radius:50%; display:grid; place-items:center; background:none; border:0; color:rgba(255,255,255,.85); cursor:pointer;}
+  .cbtn:hover{background:rgba(255,255,255,.08);}
+  .rowp{display:flex; align-items:center; gap:14px; width:100%; padding:7px 20px 7px 8px; border-radius:999px; background:rgba(0,0,0,.1); border:0; text-align:left; cursor:pointer; margin-bottom:10px; color:rgba(255,255,255,.92);}
+  .rowp .c{width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-size:11px; background:rgba(255,255,255,.1); flex:none;}
+  .rowp b{display:block; font-size:14px; font-weight:500;}
+  .rowp small{display:block; font-size:11.5px; color:rgba(255,255,255,.6);}
+  .rowp .go{margin-left:auto; color:rgba(255,255,255,.7); display:grid;}
+  .rowp:hover{background:rgba(255,255,255,.08);}
+  .vid{position:relative; aspect-ratio:16/9; background:#000; border-radius:20px; overflow:hidden;}
+  .vid iframe{position:absolute; inset:0; width:100%; height:100%; border:0;}
+  .pfoot{display:flex; justify-content:space-between; align-items:center; gap:14px; margin-top:18px; font-size:12px; color:rgba(255,255,255,.6);}
+  .pfoot a{color:#fff; text-decoration:underline; text-underline-offset:4px;}
+  .pfoot button{border-radius:999px; padding:10px 20px; border:0; background:rgba(255,255,255,.1); color:#fff; cursor:pointer; font-size:12px;}
+
+  @media (prefers-reduced-motion: reduce){ .bob{animation:none;} .tilt{transition:none;} }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="grid"></div>
+  <div id="grid2"></div>
+
+  <!-- far layer: giant outlined words -->
+  <div class="layer" id="L0" data-k="0.55">
+    <div class="item word" data-x="1650" data-y="880">GODS.</div>
+    <div class="item word i" data-x="2780" data-y="1760">Demons.</div>
+    <div class="item word" data-x="2200" data-y="2150">KINGDOMS.</div>
+    <div class="item word i" data-x="1000" data-y="1780">Brands.</div>
+    <div class="item word" data-x="3400" data-y="900">MOTION.</div>
+    <div class="item word i" data-x="1300" data-y="520">Story</div>
+    <div class="item word" data-x="3300" data-y="2250">MACHINE.</div>
+    <div class="item word i" data-x="4400" data-y="900">Worlds.</div>
+    <div class="item word i" data-x="2800" data-y="380">Drama.</div>
+  </div>
+
+  <!-- main layer -->
+  <div class="layer" id="L1" data-k="1">
+    <div class="item" data-x="2200" data-y="1120"><div class="tag liquid-glass"><i></i>AI Cinematic Artist · Mumbai</div></div>
+    <div class="item" data-x="2200" data-y="1245"><h1 class="hl">Filmmaker first. <em class="italic">AI</em> second.</h1></div>
+    <div class="item" data-x="2200" data-y="1365"><p class="sub">I build characters, worlds and moving images with AI — mythology, ads and motion.</p></div>
+    <div class="item nodrag" data-x="2200" data-y="1470">
+      <div class="pickpill liquid-glass">
+        <div class="pickwrap">
+          <select id="pick" class="pick" aria-label="Choose a film"></select>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+        <button id="playPick" class="btn-w">Play film</button>
+      </div>
+    </div>
+
+    <div id="screens"></div>
+
+    <!-- process -->
+    <div class="item" data-x="2200" data-y="2160"><h2 class="ph">Behind the <em class="italic">frame.</em></h2></div>
+    <div class="item" data-x="2200" data-y="2250"><p class="pp">AI is the production medium — cinematic direction is the skill.</p></div>
+    <div class="item chain" data-x="2200" data-y="2480"></div>
+    <div id="steps"></div>
+
+    <!-- about -->
+    <div class="item" data-x="4500" data-y="1000"><h2 class="stmt">I work between <em class="italic">story</em> and <em class="italic">machine.</em></h2></div>
+    <div class="item" data-x="4500" data-y="1215"><p class="abp">I'm Nitin Saraf, an AI Cinematic Artist based in Mumbai, creating cinematic sequences across mythology, commercial filmmaking and experimental visual storytelling.</p></div>
+    <div class="item" data-x="4500" data-y="1420"><div class="cred gl"><div class="t"><span>AI Cinematic Artist</span><span>2025 — Present</span></div><p class="o">Mythik Entertainment Pvt. Ltd. — Mumbai</p><p class="d">Cinematic AI visuals and video sequences for mythology-led entertainment content, from story beat to final shot.</p></div></div>
+    <div class="item" data-x="4500" data-y="1610"><div class="cred gl"><div class="t"><span>AI Filmmaking</span><span>Freelance</span></div><p class="d">An AI-generated video based on a mythological story, blending storytelling with emerging AI technologies.</p></div></div>
+    <div class="item" data-x="4500" data-y="1770"><div class="cred gl"><div class="t"><span>Logo Design</span><span>Freelance</span></div><p class="o">Lloyd Impex, Kolkata</p></div></div>
+
+    <!-- contact -->
+    <div class="item" data-x="4250" data-y="2450"><h2 class="endh">The next world<br>hasn't been <em>made</em> yet.</h2></div>
+    <div class="item" data-x="4250" data-y="2640"><p class="make">Let's make it.</p></div>
+    <div class="item nodrag" data-x="4250" data-y="2725"><a class="btn-w" style="display:inline-block; padding:16px 34px;" href="mailto:nitinsaraf2001@gmail.com">Start a project</a></div>
+    <div class="item nodrag" data-x="4250" data-y="2810"><div class="reach"><a class="liquid-glass" href="mailto:nitinsaraf2001@gmail.com">nitinsaraf2001@gmail.com</a><a class="liquid-glass" href="tel:+918777731752">+91 87777 31752</a></div></div>
+  </div>
+
+  <!-- near layer: floating skills -->
+  <div class="layer" id="L2" data-k="1.3">
+    <div class="item pill gl" data-x="1650" data-y="1180">Character consistency</div>
+    <div class="item pill gl" data-x="2750" data-y="1230">Facial identity</div>
+    <div class="item pill gl" data-x="1900" data-y="1630">World-building</div>
+    <div class="item pill gl" data-x="2500" data-y="1620">Camera direction</div>
+    <div class="item pill gl" data-x="2330" data-y="960">Shot design</div>
+    <div class="item pill gl" data-x="3150" data-y="1500">Environment continuity</div>
+    <div class="item pill gl" data-x="1200" data-y="1000">Multi-tool AI pipelines</div>
+    <div class="item pill gl" data-x="3000" data-y="1000">Compositing</div>
+    <div class="item pill gl" data-x="1100" data-y="1650">Visual storytelling</div>
+    <div class="item pill gl" data-x="3600" data-y="1750">Post-production</div>
+  </div>
+
+  <div class="vignette"></div>
+</div>
+
+<nav class="top">
+  <div class="navpill liquid-glass">
+    <div style="display:flex; align-items:center;">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M10 8.6 16 12 10 15.4Z" fill="currentColor"/></svg>
+        <span>Nitin Saraf</span>
+      </div>
+      <div class="links">
+        <button data-act="films">Films</button>
+        <button data-go="process">Process</button>
+        <button data-go="about">About</button>
+        <button data-go="contact">Contact</button>
+      </div>
+    </div>
+    <div class="navr">
+      <button class="txt" data-go="start" style="color:rgba(255,255,255,.85)">Home</button>
+      <a class="btn-w" href="mailto:nitinsaraf2001@gmail.com">Start a project</a>
+    </div>
+  </div>
+</nav>
+
+<div class="hint liquid-glass">Drag to explore · scroll · arrow keys</div>
+<div class="coords" id="coords">X 0000 · Y 0000</div>
+<div class="mm liquid-glass" id="mm" aria-label="Map of the wall"></div>
+<div class="dock liquid-glass" aria-label="Jump to">
+  <button data-go="start">Home</button><button data-act="films">Films</button><button data-go="process">Process</button><button data-go="about">About</button><button data-go="contact">Contact</button>
+</div>
+
+<div id="ov" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+  <div class="panel liquid-glass"><div class="scroll">
+    <div class="phead"><h2 id="ovTitle"></h2><button class="cbtn liquid-glass-circle" id="ovClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="ovBody"></div>
+  </div></div>
+</div>
+
+<script>
+/* Films — add or reorder here. `drive` = Google Drive file ID, `youtube` = YouTube video ID.
+   x / y / w / r = position, width and tilt on the wall. */
+const FILMS = [
+  /* — Mythology — */
+  { title:'Arunasur vs Brahmari Devi', genre:'Mythology / AI Film', drive:'1zXHHSzcqxbJvl-THx8Pt1IjQ8ulg2pLu', x:1500, y:800,  w:700, r:-2,
+    look:{top:'#050505',mid:'#3a3a3a',glow:'#ffffff',ridge:'#000000',n:4,rough:1,gx:.70,gy:.60} },
+  { title:'Kaaliyaa Mardan', genre:'Mythology / AI Film', drive:'1agnu0DxD0IHK-LFAHJzAc4AcOeRr4Ush', x:3550, y:1250, w:600, r:-2,
+    look:{top:'#040404',mid:'#2a2a2a',glow:'#ffffff',ridge:'#000000',n:3,rough:.5,gx:.36,gy:.56} },
+  /* — Commercials — */
+  { title:'India Tourism', genre:'Tourism / Cinematic Commercial', drive:'1Ik6tOQYUIbUWO4-Kz23P557fQ66jzzhX', x:2900, y:870,  w:440, r:3,
+    look:{top:'#060606',mid:'#2c2c2c',glow:'#ffffff',ridge:'#000000',n:3,rough:.45,gx:.30,gy:.64} },
+  { title:'Nike', genre:'Product / AI Commercial', drive:'1I9tb9fXcrjmru7gspo88oSoEdiykYITY', x:2850, y:1740, w:400, r:2,
+    look:{top:'#030303',mid:'#202020',glow:'#ffffff',ridge:'#000000',n:1,rough:.2,gx:.50,gy:.52} },
+  { title:'Lure Perfume', genre:'Beauty / Perfume Commercial', drive:'1FIyJY2sHNm1zPyqgoQu9Pic_68Rh77Jl', x:1540, y:1710, w:380, r:-3,
+    look:{top:'#0a0a0a',mid:'#454545',glow:'#ffffff',ridge:'#0a0a0a',n:2,rough:.25,gx:.62,gy:.42} },
+  { title:'Chickmagnet Perfume', genre:'Beauty / Perfume Commercial', drive:'1MpiH2zmbhbmO8nY251u6kDCbvsDKFqoI', x:1000, y:1850, w:380, r:3,
+    look:{top:'#0a0a0a',mid:'#4a4a4a',glow:'#ffffff',ridge:'#0a0a0a',n:2,rough:.2,gx:.65,gy:.40} },
+  { title:'Beardo Facewash', genre:'Grooming / AI Commercial', drive:'1IL5zUnS--7PqSvMrOwRmbPPk1tOitmxB', x:850,  y:1300, w:480, r:2,
+    look:{top:'#070707',mid:'#383838',glow:'#ffffff',ridge:'#000000',n:2,rough:.35,gx:.66,gy:.50} },
+  { title:'Juice Ad', genre:'Beverage / AI Commercial', drive:'1HuX2RMuTdZRfh_SB5dEi_GwCOkJtPdDR', x:3400, y:1900, w:400, r:-2,
+    look:{top:'#080808',mid:'#363636',glow:'#ffffff',ridge:'#000000',n:1,rough:.15,gx:.50,gy:.60} },
+  /* — Drama — */
+  { title:'The Liar', genre:'Drama / AI Short Film', drive:'1FPv4BoLlqXysQ7apII9qCz14tX-7NRjG', x:2200, y:560,  w:500, r:1, latest:true,
+    look:{top:'#040404',mid:'#303030',glow:'#ffffff',ridge:'#000000',n:2,rough:.3,gx:.40,gy:.45} },
+  { title:'The Moment of Truth', genre:'Drama / AI Short Film', drive:'1HFTe83jEqRNP4mOPppO3KY-kYg6W7mb-', x:3250, y:430,  w:430, r:-2,
+    look:{top:'#050505',mid:'#262626',glow:'#f0f0f0',ridge:'#000000',n:1,rough:.15,gx:.55,gy:.50} },
+  { title:'For Every Version of You', genre:'Drama / AI Short Film', drive:'1wltx1i5CuK0Sbb1Ia4LBYbWvuaQjOllR', x:800,  y:650,  w:460, r:2,
+    look:{top:'#060606',mid:'#3d3d3d',glow:'#ffffff',ridge:'#080808',n:3,rough:.3,gx:.30,gy:.55} },
+];
+/* Cover motifs for the generated stand-in covers (used until a real cover image is added) */
+const MOTIF = [
+  {rays:1}, {rays:1, water:1}, {rays:1}, {streaks:1},
+  {prod:'bottle', px:.5}, {prod:'bottle', px:.36, ps:.85}, {prod:'tube', px:.56}, {prod:'can', px:.5},
+  {fig:[.42], beam:1}, {fig:[.30,.70], fs:.9}, {fig:[.62], beam:1},
+];
+/* Colour grade of each generated cover (top / mid / glow / ridge) */
+const GRADE = [
+  {top:'#12040a', mid:'#8a1a14', glow:'#ffb347', ridge:'#0a0204'},   // Arunasur vs Brahmari Devi — ember & gold
+  {top:'#021814', mid:'#0d6a55', glow:'#ffe08a', ridge:'#02100d'},   // Kaaliyaa Mardan — river green & gold
+  {top:'#0a1c26', mid:'#cf5a28', glow:'#ffd27a', ridge:'#07131a'},   // India Tourism — saffron dusk
+  {top:'#070707', mid:'#401404', glow:'#ff5a1f', ridge:'#050505'},   // Nike — black & hot orange
+  {top:'#1a0a14', mid:'#9a3f62', glow:'#ffc9d6', ridge:'#12060d'},   // Lure Perfume — rose
+  {top:'#2a0f10', mid:'#e0735a', glow:'#ffd9b3', ridge:'#1c0a08'},   // Chickmagnet Perfume — peach
+  {top:'#0f0805', mid:'#6b4526', glow:'#f6c88a', ridge:'#080403'},   // Beardo Facewash — coffee
+  {top:'#1a0f02', mid:'#e29a0c', glow:'#fff0a0', ridge:'#140a02'},   // Juice Ad — mango
+  {top:'#0a0508', mid:'#5a1c30', glow:'#f0cfa6', ridge:'#050204'},   // The Liar — wine
+  {top:'#050a14', mid:'#1f4468', glow:'#ffd9a0', ridge:'#03060c'},   // The Moment of Truth — midnight
+  {top:'#0b0908', mid:'#6a5038', glow:'#ffe6c8', ridge:'#070504'},   // For Every Version of You — sand & amber
+];
+FILMS.forEach((f, i) => Object.assign(f.look, MOTIF[i] || {}, GRADE[i] || {}));
+const STEPS = [
+  ['Story Beat','The emotional core of the shot, before any image exists.','ChatGPT'],
+  ['Visual Development','Early frames testing tone, palette and world logic.','Kling AI · Weavy'],
+  ['Character Lock','Reference and identity consistency set before generation.','Kling AI · Google Flow'],
+  ['Shot Design','Wide, medium and close-up compositions built around the beat.','Photoshop · Illustrator'],
+  ['Camera Language','Track, dolly, orbit, push-in, crane — motion chosen with intent.','Directed in the prompt'],
+  ['Motion Generation','Designed keyframes turned into cinematic motion.','Kling AI · Google Flow · Seedance'],
+  ['Final Film','Composited, graded and assembled into the finished sequence.','After Effects · Premiere Pro · DaVinci Resolve'],
+];
+const ZONES = { start:[2200,1300], process:[2200,2450], about:[4500,1380], contact:[4250,2560] };
+const WORLD = { w:5000, h:3100 };
+const BOUNDS = { x0:700, x1:4600, y0:650, y1:2700 };
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, '0');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const thumbUrl = f => f.youtube ? `https://i.ytimg.com/vi/${f.youtube}/hqdefault.jpg` : `https://drive.google.com/thumbnail?id=${f.drive}&sz=w1280`;
+const embedUrl = f => f.youtube ? `https://www.youtube-nocookie.com/embed/${f.youtube}?autoplay=1&rel=0` : `https://drive.google.com/file/d/${f.drive}/preview`;
+const openUrl  = f => f.youtube ? `https://www.youtube.com/watch?v=${f.youtube}` : `https://drive.google.com/file/d/${f.drive}/view`;
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+
+/* small fallback for browsers without CanvasRenderingContext2D.roundRect */
+if(window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r){ r = Math.min(r || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+}
+/* generated cover shown until a real cover image is added */
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function drawLook(cv, L, seed){
+  const w = cv.width = 640, h = cv.height = 360, g = cv.getContext('2d'), r = rng(seed * 977 + 13);
+  const gc = [1, 3, 5].map(i => parseInt(L.glow.slice(i, i + 2), 16));
+  const T = a => `rgba(${gc[0]},${gc[1]},${gc[2]},${a})`;
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, L.top); sky.addColorStop(.62, L.mid); sky.addColorStop(1, L.top);
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const gx = L.gx * w, gy = L.gy * h, glow = g.createRadialGradient(gx, gy, 0, gx, gy, w * .55);
+  glow.addColorStop(0, L.glow); glow.addColorStop(.12, L.glow + 'cc'); glow.addColorStop(.45, L.glow + '33'); glow.addColorStop(1, 'transparent');
+  g.globalAlpha = .92; g.fillStyle = glow; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+  if(L.rays){ for(let i = 0; i < 18; i++){ const a = (-1.45 + i * .17) + r() * .05, len = w, wd = .018 + r() * .02;
+    g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + Math.cos(a - wd) * len, gy + Math.sin(a - wd) * len); g.lineTo(gx + Math.cos(a + wd) * len, gy + Math.sin(a + wd) * len); g.closePath();
+    g.fillStyle = T(.05 + r() * .08); g.fill(); } }
+  if(L.beam){ for(let i = 0; i < 3; i++){ const x0 = w * (.05 + i * .13);
+    g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 70, 0); g.lineTo(x0 + 330, h); g.lineTo(x0 + 190, h); g.closePath(); g.fillStyle = T(.09 + i * .02); g.fill(); } }
+  for(let k = 0; k < L.n; k++){
+    const base = h * (.62 + k * .09), amp = (16 + k * 7) * (.4 + L.rough), ph = r() * 9, f1 = 2 + r() * 3, f2 = 7 + r() * 8;
+    g.beginPath(); g.moveTo(0, h);
+    for(let x = 0; x <= w; x += 4){ const t = x / w; g.lineTo(x, base - Math.sin(t * f1 * 6.28 + ph) * amp - Math.sin(t * f2 * 6.28 + ph * 2) * amp * L.rough * .5 - (L.rough > .8 ? Math.abs(Math.sin(t * 40 + k)) * 12 : 0)); }
+    g.lineTo(w, h); g.closePath(); g.globalAlpha = .6 + k * .13; g.fillStyle = L.ridge; g.fill();
+  }
+  g.globalAlpha = 1;
+  if(L.streaks){ for(let i = 0; i < 16; i++){ const x0 = i * 46 - 120; g.beginPath(); g.moveTo(x0, -10); g.lineTo(x0 + 190, h + 10); g.lineWidth = 1 + r() * 2.4; g.strokeStyle = T(.10 + r() * .3); g.stroke(); }
+    g.beginPath(); g.moveTo(w * .30, h); g.lineTo(w * .50, 0); g.lineTo(w * .62, 0); g.lineTo(w * .42, h); g.closePath(); g.fillStyle = T(.16); g.fill(); }
+  if(L.water){ for(let k = 0; k < 10; k++){ const y = h * .72 + k * h * .028, lg = g.createLinearGradient(0, 0, w, 0); lg.addColorStop(0, 'transparent'); lg.addColorStop(.3 + r() * .2, T(.18 + r() * .2)); lg.addColorStop(1, 'transparent'); g.fillStyle = lg; g.fillRect(0, y, w, 1.4); } }
+  if(L.prod){
+    const x = (L.px || .5) * w, s = L.ps || 1, floor = h * .84;
+    g.save(); g.translate(x, floor); g.scale(s, s); g.fillStyle = L.ridge; g.strokeStyle = T(.8); g.lineWidth = 1.8;
+    if(L.prod === 'bottle'){ g.beginPath(); g.roundRect(-34, -150, 68, 150, 9); g.fill(); g.beginPath(); g.moveTo(-34, -142); g.lineTo(-34, -6); g.stroke(); g.fillRect(-13, -182, 26, 34); g.fillRect(-19, -208, 38, 28); }
+    else if(L.prod === 'can'){ g.fillRect(-38, -170, 76, 170); g.beginPath(); g.ellipse(0, -170, 38, 9, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-38, -168); g.lineTo(-38, -2); g.stroke(); }
+    else { g.rotate(-.32); g.beginPath(); g.roundRect(-24, -150, 48, 150, 12); g.fill(); g.fillRect(-15, -176, 30, 28); g.beginPath(); g.moveTo(-24, -140); g.lineTo(-24, -10); g.stroke(); }
+    g.restore();
+    const rf = g.createRadialGradient(x, floor, 0, x, floor, 130 * s); rf.addColorStop(0, T(.35)); rf.addColorStop(1, 'transparent'); g.fillStyle = rf; g.fillRect(x - 130 * s, floor, 260 * s, h - floor);
+    g.fillStyle = T(.5); g.fillRect(0, floor, w, 1);
+  }
+  if(L.fig){ L.fig.forEach(fx => { const x = fx * w, s = L.fs || 1; g.save(); g.translate(x, h); g.scale(s, s); g.fillStyle = L.ridge;
+    g.beginPath(); g.ellipse(0, -188, 30, 36, 0, 0, 7); g.fill(); g.fillRect(-12, -158, 24, 30);
+    g.beginPath(); g.moveTo(-125, 0); g.quadraticCurveTo(-118, -110, -34, -132); g.lineTo(34, -132); g.quadraticCurveTo(118, -110, 125, 0); g.closePath(); g.fill();
+    g.strokeStyle = T(.55); g.lineWidth = 1.8; g.beginPath(); g.arc(0, -188, 30.5, 3.55, 5.5); g.stroke(); g.restore(); }); }
+  const px = g.getImageData(0, 0, w, h), d = px.data;
+  for(let i = 0; i < d.length; i += 4){ const n = (r() - .5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(px, 0, 0);
+  const v = g.createRadialGradient(w / 2, h / 2, h * .32, w / 2, h / 2, w * .66); v.addColorStop(0, 'transparent'); v.addColorStop(1, 'rgba(0,0,0,.5)');
+  g.fillStyle = v; g.fillRect(0, 0, w, h);
+}
+
+/* ── place static items by data-x / data-y on each layer ── */
+const layers = $$('.layer').map(el => ({ el, k: +el.dataset.k }));
+layers.forEach(({ el, k }) => el.querySelectorAll('[data-x]').forEach(it => { it.style.left = (+it.dataset.x * k) + 'px'; it.style.top = (+it.dataset.y * k) + 'px'; }));
+
+/* ── build film screens ── */
+const L1 = $('#L1'), screensHost = $('#screens');
+FILMS.forEach((f, i) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'item'; wrap.dataset.x = f.x; wrap.dataset.y = f.y;
+  wrap.style.left = f.x + 'px'; wrap.style.top = f.y + 'px'; wrap.style.setProperty('--r', f.r + 'deg');
+  const b = document.createElement('button');
+  b.className = 'screen'; b.style.setProperty('--w', f.w + 'px'); b.setAttribute('aria-label', `Watch ${f.title}`);
+  b.innerHTML = `<span class="bob" style="--bd:${-i * 1.3}s"><span class="tilt"><span class="card gl"><span class="thumb"></span>
+    <span class="meta"><span><span class="num">${String(i+1).padStart(3,'0')}</span><span class="ttl">${f.title}</span><span class="gen">${f.genre}</span></span><span class="pl">${PLAY}</span></span></span></span></span>`;
+  const thumb = b.querySelector('.thumb');
+  const cv = document.createElement('canvas'); drawLook(cv, f.look, i + 1); thumb.appendChild(cv);
+  thumb.insertAdjacentHTML('beforeend', `<span class="cn">${pad(i+1)}</span><span class="cg">${f.genre}</span><span class="ct">${f.title}</span>`);
+  /* real cover: set `cover:'covers/name.jpg'` (or a data: URI) on the film. Falls back to the Drive frame, then to the generated cover. */
+  const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.loading = 'lazy';
+  img.addEventListener('load', () => { if(img.naturalWidth >= 300){ thumb.classList.add('has'); } else img.remove(); });
+  img.addEventListener('error', () => img.remove());
+  img.src = f.cover || thumbUrl(f); thumb.insertBefore(img, thumb.querySelector('.cn'));
+  thumb.insertAdjacentHTML('beforeend', `<span class="cp">${PLAY}</span>`);
+  if(f.latest) thumb.insertAdjacentHTML('afterbegin', '<span class="latest">Latest</span>');
+  b.addEventListener('click', () => { if(suppress) return; openPlayer(i); });
+  const tilt = b.querySelector('.tilt');
+  b.addEventListener('pointermove', e => { if(e.pointerType !== 'mouse' || drag) return; const r = b.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5; tilt.style.transform = `perspective(900px) rotateX(${(-py * 9).toFixed(1)}deg) rotateY(${(px * 11).toFixed(1)}deg) scale(1.03)`; });
+  b.addEventListener('pointerleave', () => tilt.style.transform = '');
+  wrap.appendChild(b); screensHost.appendChild(wrap);
+});
+
+/* ── process cards ── */
+const stepsHost = $('#steps');
+STEPS.forEach((s, i) => {
+  const x = 2200 + (i - 3) * 390, y = 2490 + (i % 2 ? 70 : -70);
+  const d = document.createElement('div');
+  d.className = 'item'; d.dataset.x = x; d.dataset.y = y; d.style.left = x + 'px'; d.style.top = y + 'px';
+  d.innerHTML = `<div class="step gl"><div class="n">${pad(i+1)}</div><h3>${s[0]}</h3><p>${s[1]}</p><small>${s[2]}</small></div>`;
+  stepsHost.appendChild(d);
+});
+
+/* ── hero film picker ── */
+const pick = $('#pick');
+pick.innerHTML = '<option value="">Choose a film</option>' + FILMS.map((f, i) => `<option value="${i}">${pad(i+1)} — ${f.title}</option>`).join('');
+$('#playPick').addEventListener('click', () => openPlayer(pick.value === '' ? 0 : +pick.value));
+
+/* ── overlay (film list + player) ── */
+const ov = $('#ov'), ovBody = $('#ovBody'), ovTitle = $('#ovTitle'); let lastFocus = null;
+function showOv(title, html){ lastFocus = document.activeElement; ovTitle.textContent = title; ovBody.innerHTML = html; ov.classList.add('open'); $('#ovClose').focus(); }
+function closeOv(){ ov.classList.remove('open'); ovBody.innerHTML = ''; if(lastFocus && lastFocus.focus) lastFocus.focus(); }
+$('#ovClose').addEventListener('click', closeOv);
+ov.addEventListener('click', e => { if(e.target === ov) closeOv(); });
+function openFilms(){
+  showOv('Films', `<p style="margin:0 0 20px; font-size:14px; line-height:1.6; color:rgba(255,255,255,.7); max-width:520px;">Mythology, commercial direction and motion design — each built shot by shot. Pick a film to watch.</p>` +
+    FILMS.map((f, i) => `<button class="rowp" data-film="${i}"><span class="c">${pad(i+1)}</span><span><b>${f.title}</b><small>${f.genre}</small></span><span class="go">${PLAY.replace('<svg','<svg width="16" height="16"')}</span></button>`).join(''));
+  ovBody.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => openPlayer(+b.dataset.film)));
+}
+function openPlayer(i){
+  const f = FILMS[i];
+  showOv(f.title, `<p style="margin:-8px 0 16px; font-size:12px; color:rgba(255,255,255,.6);">${f.genre}</p>
+    <div class="vid"><iframe src="${embedUrl(f)}" title="${f.title}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
+    <div class="pfoot"><span>Not playing? <a href="${openUrl(f)}" target="_blank" rel="noopener">Open in a new tab</a></span><button id="allFilms">All films</button></div>`);
+  $('#allFilms').addEventListener('click', openFilms);
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-act="films"]'); if(a) openFilms(); });
+
+/* ── camera ── */
+let cam = { x:ZONES.start[0], y:ZONES.start[1] }, tgt = { x:cam.x, y:cam.y }, S = 1, drag = null, suppress = false, lastKey = false;
+const scale = () => clamp(innerWidth / 1200, .4, 1);
+const clampT = () => { tgt.x = clamp(tgt.x, BOUNDS.x0, BOUNDS.x1); tgt.y = clamp(tgt.y, BOUNDS.y0, BOUNDS.y1); };
+const jump = (x, y) => { tgt.x = x; tgt.y = y; clampT(); };
+S = scale();
+addEventListener('resize', () => { S = scale(); });
+
+const vp = $('#viewport');
+vp.addEventListener('pointerdown', e => {
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  if(e.target.closest('.nodrag')) return;
+  drag = { id:e.pointerId, x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, moved:false, t:performance.now(), vx:0, vy:0 };
+});
+vp.addEventListener('pointermove', e => {
+  $('#grid2').style.setProperty('--mx', e.clientX + 'px'); $('#grid2').style.setProperty('--my', e.clientY + 'px');
+  if(!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if(!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6){ drag.moved = true; vp.classList.add('dragging'); try{ vp.setPointerCapture(e.pointerId); }catch(_){} }
+  if(drag.moved){ tgt.x -= dx / S; tgt.y -= dy / S; clampT(); const now = performance.now(), dt = Math.max(1, now - drag.t); drag.vx = dx / dt; drag.vy = dy / dt; drag.t = now; }
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+function endDrag(){
+  if(drag && drag.moved){ tgt.x -= drag.vx * 260 / S; tgt.y -= drag.vy * 260 / S; clampT(); suppress = true; setTimeout(() => suppress = false, 0); }
+  drag = null; vp.classList.remove('dragging');
+}
+vp.addEventListener('pointerup', endDrag); vp.addEventListener('pointercancel', endDrag);
+vp.addEventListener('wheel', e => { e.preventDefault(); tgt.x += e.deltaX / S; tgt.y += e.deltaY / S; clampT(); }, {passive:false});
+addEventListener('keydown', e => {
+  lastKey = true;
+  if(e.key === 'Escape' && ov.classList.contains('open')) return closeOv();
+  if(ov.classList.contains('open')) return;
+  const st = 240 / S;
+  if(e.key === 'ArrowLeft'){ tgt.x -= st; clampT(); } else if(e.key === 'ArrowRight'){ tgt.x += st; clampT(); }
+  else if(e.key === 'ArrowUp'){ tgt.y -= st; clampT(); } else if(e.key === 'ArrowDown'){ tgt.y += st; clampT(); }
+  else if(e.key === 'Home') jump(...ZONES.start);
+});
+addEventListener('pointerdown', () => lastKey = false, true);
+L1.addEventListener('focusin', e => { const it = e.target.closest('[data-x]'); if(lastKey && it) jump(+it.dataset.x, +it.dataset.y); });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) jump(...ZONES[g.dataset.go]); });
+
+/* ── minimap ── */
+const mm = $('#mm'), MW = 150, MH = 93, mx = x => x / WORLD.w * MW, my = y => y / WORLD.h * MH;
+FILMS.forEach(f => mm.insertAdjacentHTML('beforeend', `<i style="left:${mx(f.x) - 3}px; top:${my(f.y) - 2}px; width:6px; height:4px"></i>`));
+mm.insertAdjacentHTML('beforeend', `<i style="left:${mx(900)}px; top:${my(2490)}px; width:${mx(2600)}px; height:1px; opacity:.5"></i><i style="left:${mx(4200)}px; top:${my(950)}px; width:${mx(600)}px; height:${my(900)}px; opacity:.25"></i><i style="left:${mx(3800)}px; top:${my(2400)}px; width:${mx(900)}px; height:${my(400)}px; opacity:.25"></i>`);
+const vr = document.createElement('i'); vr.className = 'vr'; mm.appendChild(vr);
+mm.addEventListener('click', e => { const r = mm.getBoundingClientRect(); jump((e.clientX - r.left) / MW * WORLD.w, (e.clientY - r.top) / MH * WORLD.h); });
+
+/* ── render loop ── */
+const grid = $('#grid'), grid2 = $('#grid2'), coords = $('#coords');
+function frame(t){
+  cam.x += (tgt.x - cam.x) * .1; cam.y += (tgt.y - cam.y) * .1;
+  const dx = RM ? 0 : Math.sin(t / 2600) * 9, dy = RM ? 0 : Math.cos(t / 3100) * 7, vw = innerWidth, vh = innerHeight, ox = cam.x + dx, oy = cam.y + dy;
+  layers.forEach(({ el, k }) => el.style.transform = `translate3d(${(vw / 2 - ox * k * S).toFixed(1)}px,${(vh / 2 - oy * k * S).toFixed(1)}px,0) scale(${S})`);
+  const bp = `${(vw / 2 - ox * .3 * S).toFixed(1)}px ${(vh / 2 - oy * .3 * S).toFixed(1)}px`, bs = `${72 * S}px ${72 * S}px`;
+  grid.style.backgroundPosition = bp; grid2.style.backgroundPosition = bp; grid.style.backgroundSize = bs; grid2.style.backgroundSize = bs;
+  coords.textContent = `X ${String(Math.round(cam.x)).padStart(4,'0')} · Y ${String(Math.round(cam.y)).padStart(4,'0')}`;
+  const w = vw / S / WORLD.w * MW, h = vh / S / WORLD.h * MH;
+  vr.style.cssText = `left:${mx(cam.x) - w / 2}px; top:${my(cam.y) - h / 2}px; width:${w}px; height:${h}px;`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
